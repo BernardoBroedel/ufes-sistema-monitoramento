@@ -39,7 +39,12 @@ import java.util.TreeMap;
  */
 public class ClienteIema {
 
-    private static final String BASE = "https://qualidadedoarapi.es.gov.br/api/mapa";
+    /**
+     * URL base, configuravel ({@code iema.base.url}). Aponta para a API real por
+     * padrao; com {@code -Diema.base.url=http://localhost:8000/api/mapa} o mesmo
+     * cliente le o simulador ({@code simulador-iema/}), que responde no mesmo formato.
+     */
+    private static final String BASE = Config.texto("iema.base.url");
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))

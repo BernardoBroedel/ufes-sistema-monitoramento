@@ -22,7 +22,12 @@ import java.util.List;
  */
 public class ClienteOpenMeteo {
 
-    private static final String BASE = "https://api.open-meteo.com/v1/forecast";
+    /**
+     * URL base, configuravel ({@code clima.base.url}). Com o simulador do IEMA,
+     * aponta para {@code http://localhost:8000/v1/forecast}: medicao e clima passam
+     * a vir do MESMO relogio virtual, senao o join por hora da F4 nunca casaria.
+     */
+    private static final String BASE = Config.texto("clima.base.url");
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
@@ -38,7 +43,7 @@ public class ClienteOpenMeteo {
      * Serie horaria dos ultimos dias, usada pelo produtor-replay.
      *
      * <p>Sem isto o replay ficaria incoerente: as medicoes viriam de dois dias atras
-     * e o clima, de agora. O correlacionador de F4 nao acharia condicao meteorologica
+     * e o clima, de agora. A topologia da F4 nao acharia condicao meteorologica
      * nenhuma dentro da janela e o evento derivado nunca seria inferido.
      */
     public List<CondicaoClima> lerHistorico(int dias) throws Exception {

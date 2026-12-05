@@ -1,0 +1,12 @@
+{
+  "nome": "subida-rapida",
+  "descricao": "F1: IQAr de Jardim Camburi sobe 15 pontos em 3 horas e volta ao normal",
+  "duracao_horas": 7,
+  "estacoes": {
+    "3": [
+      {"de": 0, "ate": 4, "delta": [0, 15]},
+      {"de": 4, "ate": 5, "delta": 15},
+      {"de": 5, "ate": 7, "delta": [10, 0]}
+    ]
+  }
+}

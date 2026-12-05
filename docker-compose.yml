@@ -116,8 +116,13 @@ services:
         #                    ultima condicao de cada hora.
         #   ar.intervalos  : intervalos [inicio, fim] por estacao, base da
         #                    algebra de Allen em F5 e F6.
+        #   ar.vizinhanca  : vizinhanca das estacoes, lida como GlobalKTable por
+        #                    F5 e F6 (publicada por elas ao subir).
+        #   ar.regiao-agora: estacoes em Moderada ou pior agora (KTable da F7).
         criar clima.por-hora       1 --config cleanup.policy=compact
         criar ar.intervalos        3
+        criar ar.vizinhanca        1 --config cleanup.policy=compact
+        criar ar.regiao-agora      1 --config cleanup.policy=compact
         echo "--- topicos do cluster ---"
         /opt/kafka/bin/kafka-topics.sh --list --bootstrap-server $$BS
     restart: "no"
@@ -142,6 +147,22 @@ services:
       KAFKA_CLUSTERS_0_NAME: ufes-monitoramento
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:19092,kafka2:19094,kafka3:19096
       DYNAMIC_CONFIG_ENABLED: "true"
+    restart: unless-stopped
+
+  # Simulador da API do IEMA e da Open-Meteo (simulador-iema/). Opcional: so sobe
+  # com o profile "sim", para nao competir com as APIs reais sem ser pedido.
+  #   docker compose --profile sim up -d
+  # Os produtores rodam no host e leem http://localhost:8000 (ver README).
+  simulador-iema:
+    build: ./simulador-iema
+    container_name: simulador-iema
+    profiles: ["sim"]
+    ports:
+      - "8000:8000"
+    environment:
+      SIM_SEGUNDOS_POR_HORA: "5"
+      SIM_DIAS_ATRAS: "7"
+      SIM_SEMENTE: "42"
     restart: unless-stopped
 
 volumes:

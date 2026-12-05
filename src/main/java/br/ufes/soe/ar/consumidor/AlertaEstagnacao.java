@@ -14,19 +14,20 @@ import java.time.Instant;
  * Consome o evento DERIVADO de {@code ar.eventos-derivados} e emite o alerta de
  * severidade ALTA correspondente em {@code ar.alertas}.
  *
- * <p>Existe separado do correlacionador de proposito. E ele que fecha a cadeia
- * completa que o enunciado descreve:
+ * <p>Existe separado da topologia que infere o episodio de proposito. E ele que
+ * fecha a cadeia completa que o enunciado descreve:
  *
  * <pre>
- *   evento primitivo  ->  correlacionador  ->  evento derivado  ->  acao
- *   (ar.medicoes)         (infere)             (ar.eventos-           (ar.alertas)
- *   (clima.condicoes)                           derivados)
+ *   evento primitivo  ->  topologia F4         ->  evento derivado  ->  acao
+ *   (ar.medicoes)         (EstagnacaoStreams,      (ar.eventos-           (ar.alertas)
+ *   (clima.condicoes)      infere)                  derivados)
  * </pre>
  *
  * <p>O enunciado diz que os eventos derivados "podem ser consumidos para tomada de
  * decisoes/acoes". Este componente e essa tomada de acao — e demonstra que o evento
- * derivado e um cidadao de primeira classe no Kafka, nao uma variavel interna do
- * correlacionador.
+ * derivado e um cidadao de primeira classe no Kafka, nao uma variavel interna de
+ * quem o inferiu. No Trabalho 2 a inferencia passou para o Kafka Streams e este
+ * consumidor nao precisou mudar: o contrato e o topico.
  */
 public class AlertaEstagnacao {
 

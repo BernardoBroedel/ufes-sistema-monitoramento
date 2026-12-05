@@ -8,9 +8,10 @@ import java.time.LocalDateTime;
 /**
  * EVENTO DERIVADO (composto) — funcionalidade F4.
  *
- * <p>Publicado em {@code ar.eventos-derivados} pelo correlacionador, que consome
- * eventos primitivos de DUAS fontes ({@code ar.medicoes} e {@code clima.condicoes})
- * e infere um conhecimento que nao existe em nenhum evento isolado.
+ * <p>Publicado em {@code ar.eventos-derivados} pela topologia Kafka Streams da F4
+ * ({@code EstagnacaoStreams}), que combina eventos primitivos de DUAS fontes
+ * ({@code ar.medicoes} e {@code clima.condicoes}) e infere um conhecimento que nao
+ * existe em nenhum evento isolado.
  *
  * <p>Um episodio de estagnacao so pode ser afirmado pela conjuncao de tres coisas:
  * persistencia temporal (IQAr acima do limite por N horas seguidas), condicao

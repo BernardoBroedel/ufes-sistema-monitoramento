@@ -52,10 +52,19 @@ public final class Streams {
         // Evento corrompido e registrado e pulado, como nos consumidores da etapa 1.
         p.put(StreamsConfig.DESERIALIZATION_EXCEPTION_HANDLER_CLASS_CONFIG,
                 LogAndContinueExceptionHandler.class);
+        // Mesmo tratamento para as tabelas globais (GlobalKTable da F5/F6). Sera o
+        // padrao no Kafka 5.0; sem isto o Streams avisa no console a cada execucao.
+        p.put(StreamsConfig.PROCESSING_EXCEPTION_HANDLER_GLOBAL_ENABLED_CONFIG, true);
 
         p.put(StreamsConfig.REPLICATION_FACTOR_CONFIG, Config.inteiro("streams.replication.factor"));
         p.put(StreamsConfig.STATE_DIR_CONFIG, Config.texto("streams.state.dir"));
         p.put(StreamsConfig.PROCESSING_GUARANTEE_CONFIG, Config.texto("streams.processing.guarantee"));
+
+        // Cache das KTables e intervalo de commit (slides de KTable: o cache segura
+        // as atualizacoes ate o commit ou ate encher). Zerado, cada mudanca de
+        // estado aparece na hora, o que facilita depurar e demonstrar.
+        p.put(StreamsConfig.STATESTORE_CACHE_MAX_BYTES_CONFIG, Config.inteiro("streams.cache.max.bytes"));
+        p.put(StreamsConfig.COMMIT_INTERVAL_MS_CONFIG, Config.inteiro("streams.commit.interval.ms"));
         return p;
     }
 

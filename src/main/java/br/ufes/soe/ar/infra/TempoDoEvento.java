@@ -3,6 +3,7 @@ package br.ufes.soe.ar.infra;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Conversao entre a data de um evento (como o IEMA e o Open-Meteo a devolvem) e o
@@ -54,6 +55,15 @@ public final class TempoDoEvento {
     /** Operacao inversa, para montar eventos derivados a partir de janelas. */
     public static LocalDateTime deEpochMillis(long epochMillis) {
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), ZONA);
+    }
+
+    /**
+     * Chave da hora cheia, no formato {@code 2026-09-20T03:00}. E a chave comum do
+     * join medicao x clima da F4: a medicao e a condicao meteorologica da mesma
+     * hora caem na mesma chave, e portanto na mesma particao.
+     */
+    public static String chaveHora(LocalDateTime dataHora) {
+        return dataHora.truncatedTo(ChronoUnit.HOURS).toString();
     }
 
     /**
