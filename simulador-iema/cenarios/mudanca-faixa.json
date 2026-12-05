@@ -1,0 +1,16 @@
+{
+  "nome": "mudanca-faixa",
+  "descricao": "F2: Enseada do Suá passa de Boa para Moderada e depois para Ruim, com brisa forte de NE (sem estagnação)",
+  "duracao_horas": 10,
+  "clima": [
+    {"de": 0, "ate": 10, "vento": 14.0, "direcao": 45}
+  ],
+  "estacoes": {
+    "4": [
+      {"de": 0, "ate": 3, "iqar": [32, 62]},
+      {"de": 3, "ate": 5, "iqar": [75, 92]},
+      {"de": 5, "ate": 7, "iqar": 88},
+      {"de": 7, "ate": 10, "iqar": [70, 35]}
+    ]
+  }
+}

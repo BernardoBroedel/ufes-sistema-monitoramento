@@ -40,6 +40,12 @@ public final class Config {
         return Integer.parseInt(texto(chave).trim());
     }
 
+    /** Como {@link #inteiro(String)}, mas com valor padrao se a chave nao existe. */
+    public static int inteiro(String chave, int padrao) {
+        String valor = System.getProperty(chave, PROPS.getProperty(chave));
+        return valor == null ? padrao : Integer.parseInt(valor.trim());
+    }
+
     public static double decimal(String chave) {
         return Double.parseDouble(texto(chave).trim());
     }

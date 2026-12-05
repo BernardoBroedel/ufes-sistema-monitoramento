@@ -39,7 +39,31 @@ public final class Estacoes {
             9, "Cidade Continental"
     );
 
+    /**
+     * Coordenadas aproximadas {latitude, longitude}. O snapshot do IEMA traz as
+     * coordenadas, mas o endpoint por estacao (replay) nao. Servem para a direcao
+     * entre estacoes vizinhas (F5) e para o mapa do painel.
+     */
+    private static final Map<Integer, double[]> COORDENADAS = Map.of(
+            1, new double[] {-20.1955, -40.2550},
+            2, new double[] {-20.2269, -40.2652},
+            3, new double[] {-20.2673, -40.2683},
+            4, new double[] {-20.3155, -40.2928},
+            5, new double[] {-20.3195, -40.3380},
+            6, new double[] {-20.3510, -40.3160},
+            8, new double[] {-20.3290, -40.3920},
+            9, new double[] {-20.1860, -40.2210}
+    );
+
     private Estacoes() {
+    }
+
+    public static double latitude(int idEstacao) {
+        return COORDENADAS.getOrDefault(idEstacao, new double[] {0, 0})[0];
+    }
+
+    public static double longitude(int idEstacao) {
+        return COORDENADAS.getOrDefault(idEstacao, new double[] {0, 0})[1];
     }
 
     /**

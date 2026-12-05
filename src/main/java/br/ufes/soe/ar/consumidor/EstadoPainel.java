@@ -1,5 +1,7 @@
 package br.ufes.soe.ar.consumidor;
 
+import br.ufes.soe.ar.infra.Estacoes;
+import br.ufes.soe.ar.infra.Vizinhanca;
 import br.ufes.soe.ar.modelo.Alerta;
 import br.ufes.soe.ar.modelo.CondicaoClima;
 import br.ufes.soe.ar.modelo.Medicao;
@@ -97,6 +99,8 @@ public class EstadoPainel {
                 .map(EstadoPainel::comoMapa)
                 .toList());
         raiz.put("clima", clima);
+        // Pares de estacoes vizinhas (F5 e F6), desenhados no mapa como ligacoes.
+        raiz.put("vizinhanca", Vizinhanca.PARES.stream().map(p -> List.of(p[0], p[1])).toList());
         raiz.put("alertas", copia);
         raiz.put("contadores", contadores);
         return raiz;
@@ -108,6 +112,9 @@ public class EstadoPainel {
         mapa.put("idEstacao", m.idEstacao());
         mapa.put("localizacao", m.localizacao());
         mapa.put("municipio", m.municipio());
+        // Coordenadas fixas (Estacoes): o replay e o endpoint por estacao trazem 0,0.
+        mapa.put("latitude", Estacoes.latitude(m.idEstacao()));
+        mapa.put("longitude", Estacoes.longitude(m.idEstacao()));
         mapa.put("poluenteCritico", m.poluenteCritico());
         mapa.put("iqar", m.iqar());
         mapa.put("faixa", m.faixa());

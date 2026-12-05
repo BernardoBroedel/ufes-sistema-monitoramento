@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qualidade do Ar — Grande Vitória</title>
+<!-- Mapa: Leaflet + OpenStreetMap (sem chave de API). Sem internet, o painel cai
+     num esquema SVG das estacoes com as mesmas situacoes desenhadas. -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
   :root {
     --fundo: #f3f5f7;
@@ -123,6 +127,40 @@
   td.descricao { color: var(--suave); min-width: 280px; }
   .vazio { padding: 22px 16px; color: var(--suave); font-size: 13px; }
 
+  /* ------------------------------------------------------------ mapa */
+  .mapa-grade { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  @media (max-width: 900px) { .mapa-grade { grid-template-columns: 1fr; } }
+  #mapa { height: 520px; background: var(--barra); }
+  #mapa svg text { font: 11px "Segoe UI", Roboto, Arial, sans-serif; fill: var(--texto); }
+  .mapa-aviso { padding: 6px 12px; font-size: 12px; color: var(--atencao); border-bottom: 1px solid var(--linha); }
+  .ativas { border-left: 1px solid var(--borda); max-height: 520px; overflow-y: auto; }
+  @media (max-width: 900px) { .ativas { border-left: 0; border-top: 1px solid var(--borda); } }
+  .ativas .controle { padding: 10px 14px; font-size: 12px; color: var(--suave); border-bottom: 1px solid var(--linha); }
+  .ativas select { font: inherit; font-size: 12px; margin-left: 4px; }
+  .situacao-item { padding: 10px 14px; border-bottom: 1px solid var(--linha); font-size: 12.5px; }
+  .situacao-item b { font-weight: 600; }
+  .situacao-item .quando { color: var(--fraco); font-size: 11.5px; float: right; }
+  .situacao-item .allen {
+    display: inline-block; font: 600 11px/1 Consolas, monospace; padding: 2px 5px; border-radius: 3px;
+    background: var(--barra); margin-left: 4px;
+  }
+  .situacao-item p { margin: 4px 0 0; color: var(--suave); }
+  .legenda-mapa { padding: 10px 14px; font-size: 12px; color: var(--suave); display: grid; gap: 4px; }
+  .traco { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .rotulo-estacao {
+    background: var(--superficie); color: var(--texto); border: 1px solid var(--borda);
+    font-size: 11px; padding: 1px 5px; box-shadow: none;
+  }
+  .rotulo-estacao::before { display: none; }
+  .rotulo-situacao { font-size: 11px; font-weight: 600; padding: 2px 6px; }
+  .seta-pluma { color: #d9480f; font-size: 20px; line-height: 18px; text-align: center; text-shadow: 0 0 2px #fff; }
+  /* F6: anel pulsando na estacao muda */
+  .anel-lacuna { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #c53030; animation: pulso 1.4s ease-out infinite; }
+  @keyframes pulso { from { transform: scale(.55); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+  @media (prefers-color-scheme: dark) {
+    .leaflet-tile { filter: invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9); }
+  }
+
   /* ------------------------------------------------------------ rodape */
   footer { margin-top: 14px; font-size: 12px; color: var(--suave); display: flex; flex-wrap: wrap; gap: 4px 20px; }
   footer b { color: var(--texto); font-weight: 600; }
@@ -141,6 +179,37 @@
 
 <main>
   <section class="indicadores" id="indicadores"></section>
+
+  <section class="bloco">
+    <div class="bloco-topo">
+      <h2>Mapa da rede</h2>
+      <div class="nota">Estações coloridas pela faixa do IQAr · situações compostas F5, F6 e F7 desenhadas sobre o mapa</div>
+    </div>
+    <div class="mapa-grade">
+      <div>
+        <div class="mapa-aviso" id="mapa-aviso" hidden></div>
+        <div id="mapa"></div>
+      </div>
+      <aside class="ativas">
+        <div class="controle">Situações no mapa: emitidas nos últimos
+          <select id="janela">
+            <option value="10">10 min</option>
+            <option value="30" selected>30 min</option>
+            <option value="120">2 h</option>
+            <option value="1440">24 h</option>
+            <option value="0">todas</option>
+          </select>
+        </div>
+        <div id="situacoes-ativas"></div>
+        <div class="legenda-mapa">
+          <span><span class="traco" style="border-color:#d9480f"></span>F5 · pluma de uma estação para a vizinha (seta = sentido)</span>
+          <span><span class="traco" style="border-color:#c53030;border-top-style:dashed"></span>F6 · estação muda durante episódio da vizinha</span>
+          <span><span class="traco" style="border-color:#e8590c;border-top-width:8px;opacity:.35"></span>F7 · área do episódio regional</span>
+          <span><span class="traco" style="border-color:#8a959f;border-top-width:1px;border-top-style:dashed"></span>vizinhança usada por F5 e F6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
 
   <section class="bloco">
     <div class="bloco-topo">
@@ -202,7 +271,10 @@ const TIPOS = {
   F1_SUBIDA_ACELERADA: ['F1', 'Piora acelerada'],
   F2_MUDANCA_FAIXA:    ['F2', 'Mudança de faixa'],
   F3_ESTACAO_OFFLINE:  ['F3', 'Estação fora de operação'],
-  F4_ESTAGNACAO:       ['F4', 'Estagnação atmosférica']
+  F4_ESTAGNACAO:       ['F4', 'Estagnação atmosférica'],
+  F5_PLUMA:                ['F5', 'Propagação de pluma'],
+  F6_LACUNA_MONITORAMENTO: ['F6', 'Lacuna crítica de monitoramento'],
+  F7_EPISODIO_REGIONAL:    ['F7', 'Episódio regional']
 };
 const SEVERIDADE = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' };
 
@@ -245,20 +317,58 @@ function textoIdade(h) {
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// ------------------------------------------------------------------ tempo da rede
+// Com replay ou simulador os dados sao de dias atras: a idade pelo relogio da
+// maquina diria que tudo esta parado. A referencia, como na F3, e o TEMPO DA REDE:
+// a medicao mais recente entre todas as estacoes. Uma estacao esta muda quando
+// ficou para tras desse tempo mais que o limite (o mesmo das topologias).
+const LIMITE_OFFLINE_H = 2;
+const LIMITE_OFFLINE_POR_ESTACAO = { 9: 9 };   // Cidade Continental reporta com atraso
+
+function tempoDaRede(estacoes) {
+  const t = estacoes.filter(e => e.operacional).map(e => data(e.dataHoraMedicao)).filter(Boolean);
+  return t.length ? new Date(Math.max(...t)) : null;
+}
+
+function atrasoNaRede(e, rede) {
+  const d = data(e.dataHoraMedicao);
+  return d && rede ? (rede - d) / 3600000 : Infinity;
+}
+
+function estacaoMuda(e, rede) {
+  return !e.operacional || atrasoNaRede(e, rede) > (LIMITE_OFFLINE_POR_ESTACAO[e.idEstacao] ?? LIMITE_OFFLINE_H);
+}
+
+// A linha do tempo esta andando? (o horario mais recente mudou ha pouco)
+let ultimaRecente = null, mudancasVistas = 0, mudouEm = 0;
+function linhaDoTempoAndando(recente) {
+  if (recente !== ultimaRecente) {
+    if (ultimaRecente !== null) mudancasVistas++;
+    ultimaRecente = recente;
+    mudouEm = Date.now();
+  }
+  return mudancasVistas > 0 && Date.now() - mudouEm < 60000;
+}
+
 // ------------------------------------------------------------------ desenho
 
 function desenharStatus(estacoes, atualizadoEm) {
   const recente = estacoes.filter(e => e.operacional).map(e => e.dataHoraMedicao).sort().at(-1);
   const h = idade(recente);
-  const nivel = h <= HORAS_ATRASO ? 'ok' : h <= HORAS_PARADO ? 'atraso' : 'parado';
+  // Replay ou simulador: o dado e antigo pelo relogio, mas a linha do tempo anda.
+  const andando = linhaDoTempoAndando(recente) && h > HORAS_ATRASO;
+  const nivel = andando || h <= HORAS_ATRASO ? 'ok' : h <= HORAS_PARADO ? 'atraso' : 'parado';
   const rotulo = { ok: 'Recebendo dados', atraso: 'Dados atrasados', parado: 'Sem dados novos' }[nivel];
   const alvo = document.getElementById('status');
   alvo.className = 'status ' + nivel;
   alvo.title = 'Idade da medição mais recente que chegou pelo Kafka. '
     + 'Painel consultado às ' + quando(atualizadoEm) + '.';
+  const detalhe = andando
+    ? `tempo dos eventos ${quando(recente)} (replay ou simulador)`
+    : `última medição ${quando(recente)} (${textoIdade(h)})`;
   alvo.innerHTML = recente
     ? `<span class="ponto"></span><span class="rotulo">${rotulo}</span>`
-      + `<span class="detalhe num">última medição ${quando(recente)} (${textoIdade(h)})</span>`
+      + `<span class="detalhe num">${detalhe}</span>`
     : `<span class="ponto"></span><span class="detalhe">aguardando medições…</span>`;
 }
 
@@ -298,6 +408,7 @@ function desenharEstacoes(lista) {
     alvo.innerHTML = '<tr><td colspan="6" class="vazio">Aguardando medições do tópico ar.medicoes…</td></tr>';
     return;
   }
+  const rede = tempoDaRede(lista);
   alvo.innerHTML = lista.map(e => {
     const nome = `${esc(e.localizacao)}<span class="secundario">${esc(e.municipio)}</span>`;
     if (!e.operacional) {
@@ -308,15 +419,19 @@ function desenharEstacoes(lista) {
     }
     const cor = corDaFaixa(e.faixa);
     const largura = Math.min(100, e.iqar / IQAR_ESCALA * 100);
-    const atrasada = idade(e.dataHoraMedicao) > HORAS_ATRASO;
-    return `<tr>
+    // Atraso medido contra o tempo da rede, e nao contra o relogio (ver acima).
+    const atraso = atrasoNaRede(e, rede);
+    const muda = estacaoMuda(e, rede);
+    const atrasada = !muda && atraso > 1;
+    const situacao = muda ? `Muda há ${Math.round(atraso)} h` : atrasada ? `Atrasada ${Math.round(atraso)} h` : 'Operando';
+    return `<tr${muda ? ' class="offline"' : ''}>
       <td>${nome}</td>
       <td>${esc(e.poluenteCritico)}</td>
       <td class="dir"><div class="indice"><span class="valor num">${num(e.iqar)}</span>
         <span class="trilho"><i style="width:${largura}%;background:${cor}"></i></span></div></td>
       <td style="white-space:nowrap"><span class="marca" style="background:${cor}"></span>${esc(e.faixa)}</td>
-      <td class="num${atrasada ? ' velho' : ''}">${quando(e.dataHoraMedicao)}</td>
-      <td class="situacao ${atrasada ? 'atraso' : 'ok'}">${atrasada ? 'Leitura antiga' : 'Operando'}</td>
+      <td class="num${muda || atrasada ? ' velho' : ''}">${quando(e.dataHoraMedicao)}</td>
+      <td class="situacao ${muda ? 'fora' : atrasada ? 'atraso' : 'ok'}">${situacao}</td>
     </tr>`;
   }).join('');
 }
@@ -367,6 +482,236 @@ function desenharRodape(c, atualizadoEm) {
   ].map(t => `<span>${t}</span>`).join('');
 }
 
+// ------------------------------------------------------------------ mapa
+// As situacoes compostas envolvem mais de uma estacao. O alerta traz isso
+// estruturado: estacoesRelacionadas (F5 = [origem, destino], F6 = [muda,
+// episodio], F7 = estacoes em episodio) e relacaoAllen.
+const SIMBOLO_ALLEN = {
+  BEFORE: '<', MEETS: 'm', OVERLAPS: 'o', STARTS: 's', DURING: 'd', FINISHES: 'f', EQUALS: '=',
+  FINISHED_BY: 'fi', CONTAINS: 'di', STARTED_BY: 'si', OVERLAPPED_BY: 'oi', MET_BY: 'mi', AFTER: '>'
+};
+const COR_PLUMA = '#d9480f', COR_LACUNA = '#c53030', COR_REGIONAL = '#e8590c', COR_MUDA = '#8a959f';
+const LIMITES_GV = [[-20.365, -40.405], [-20.175, -40.205]];
+// Lado do rotulo de cada estacao, para os do sudoeste (Centro, Vila Capixaba,
+// IBES, Enseada) nao se sobreporem no zoom inicial.
+const LADO_ROTULO = { 5: 'top', 8: 'left', 6: 'bottom', 4: 'right' };
+const DESLOCAMENTO = { top: [0, -10], left: [-10, 0], bottom: [0, 10], right: [10, 0] };
+
+let mapa = null;            // Leaflet, ou null no modo SVG
+let camadas = null;
+let janelaMin = 30;
+
+function iniciarMapa() {
+  if (!window.L) {
+    const aviso = document.getElementById('mapa-aviso');
+    aviso.hidden = false;
+    aviso.textContent = 'Mapa base indisponível (sem acesso à internet): exibindo o esquema das estações.';
+    return;
+  }
+  // Zoom fracionario: entre o 11 (estacoes amontoadas) e o 12 (a rede nao cabe)
+  // fica o enquadramento que mostra todas as estacoes com os rotulos legiveis.
+  mapa = L.map('mapa', { scrollWheelZoom: false, zoomSnap: 0.25, fadeAnimation: false })
+    .fitBounds(LIMITES_GV, { padding: [16, 16] });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '&copy; colaboradores do OpenStreetMap'
+  }).addTo(mapa);
+  camadas = {
+    vizinhanca: L.layerGroup().addTo(mapa),
+    situacoes: L.layerGroup().addTo(mapa),
+    estacoes: L.layerGroup().addTo(mapa)
+  };
+  // A seta da pluma e girada em pixels de tela: recalcula ao mudar o zoom.
+  mapa.on('zoomend', () => ultimoEstado && desenharMapa(ultimoEstado));
+}
+
+/** Situacoes F5, F6 e F7 dentro da janela escolhida, a mais recente por objeto. */
+function situacoesAtivas(alertas) {
+  const limite = janelaMin ? Date.now() - janelaMin * 60000 : -Infinity;
+  const recentes = alertas.filter(a => (a.estacoesRelacionadas || []).length
+    && ['F5_PLUMA', 'F6_LACUNA_MONITORAMENTO', 'F7_EPISODIO_REGIONAL'].includes(a.tipo)
+    && (data(a.dataHora)?.getTime() ?? 0) >= limite)
+    .sort((a, b) => data(b.dataHora) - data(a.dataHora));
+  const vistas = new Set();
+  return recentes.filter(a => {
+    const chave = a.tipo === 'F7_EPISODIO_REGIONAL' ? a.tipo : a.tipo + ':' + a.estacoesRelacionadas.join('-');
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+}
+
+function rotuloAllen(a) {
+  return a.relacaoAllen ? `${a.relacaoAllen} (${SIMBOLO_ALLEN[a.relacaoAllen] || '?'})` : '';
+}
+
+function desenharListaSituacoes(ativas, porId) {
+  const alvo = document.getElementById('situacoes-ativas');
+  if (!ativas.length) {
+    alvo.innerHTML = '<div class="vazio">Nenhuma situação composta (F5, F6, F7) na janela escolhida.</div>';
+    return;
+  }
+  const nome = id => esc(porId[id]?.localizacao ?? 'estação ' + id);
+  alvo.innerHTML = ativas.map(a => {
+    const [cod, titulo] = TIPOS[a.tipo];
+    const ids = a.estacoesRelacionadas;
+    const resumo = a.tipo === 'F5_PLUMA' ? `${nome(ids[0])} → ${nome(ids[1])}`
+      : a.tipo === 'F6_LACUNA_MONITORAMENTO' ? `${nome(ids[0])} muda durante episódio em ${nome(ids[1])}`
+      : `${ids.length} estações: ${ids.map(nome).join(', ')}`;
+    return `<div class="situacao-item">
+      <span class="quando num">${quando(a.dataHora)}</span>
+      <b>${cod}</b> · ${titulo} <span class="sev ${a.severidade}">${SEVERIDADE[a.severidade] || ''}</span>
+      ${a.relacaoAllen ? `<span class="allen" title="relação de Allen">${rotuloAllen(a)}</span>` : ''}
+      <p>${resumo}</p>
+    </div>`;
+  }).join('');
+}
+
+function popupEstacao(e, rede) {
+  const muda = estacaoMuda(e, rede);
+  return `<b>${esc(e.localizacao)}</b> · ${esc(e.municipio)}<br>`
+    + (e.operacional ? `IQAr <b>${num(e.iqar)}</b> (${esc(e.faixa)}) · ${esc(e.poluenteCritico)}<br>` : '')
+    + `última medição ${quando(e.dataHoraMedicao)}`
+    + (muda ? `<br><span style="color:${COR_LACUNA}">sem dados há ${Math.round(atrasoNaRede(e, rede))} h</span>` : '');
+}
+
+function desenharMapa(d) {
+  const estacoes = d.estacoes || [];
+  const porId = Object.fromEntries(estacoes.map(e => [e.idEstacao, e]));
+  const rede = tempoDaRede(estacoes);
+  const ativas = situacoesAtivas(d.alertas || []);
+  desenharListaSituacoes(ativas, porId);
+  if (mapa) desenharLeaflet(estacoes, porId, rede, ativas, d.vizinhanca || []);
+  else desenharSvg(estacoes, porId, rede, ativas, d.vizinhanca || []);
+}
+
+// ---------------------------------------------------- Leaflet (com internet)
+
+function desenharLeaflet(estacoes, porId, rede, ativas, vizinhanca) {
+  const pos = id => porId[id] && [porId[id].latitude, porId[id].longitude];
+  Object.values(camadas).forEach(c => c.clearLayers());
+
+  vizinhanca.forEach(([a, b]) => pos(a) && pos(b) && L.polyline([pos(a), pos(b)],
+    { color: COR_MUDA, weight: 1, dashArray: '4 4', opacity: .7 }).addTo(camadas.vizinhanca));
+
+  for (const a of ativas) {
+    const ids = a.estacoesRelacionadas.filter(pos);
+    if (a.tipo === 'F7_EPISODIO_REGIONAL' && ids.length) {
+      const pts = ids.map(pos);
+      const centro = L.latLngBounds(pts).getCenter();
+      const raio = Math.max(...pts.map(p => mapa.distance(centro, p))) + 1800;
+      L.circle(centro, { radius: raio, color: COR_REGIONAL, weight: 2, fillOpacity: .12 })
+        .bindTooltip(`F7 · episódio regional · ${ids.length} estações · ${quando(a.dataHora)}`,
+          { permanent: true, direction: 'top', className: 'rotulo-situacao' })
+        .addTo(camadas.situacoes);
+    }
+    if (a.tipo === 'F5_PLUMA' && ids.length === 2) {
+      const [o, dst] = ids.map(pos);
+      L.polyline([o, dst], { color: COR_PLUMA, weight: 5, opacity: .85 }).addTo(camadas.situacoes);
+      // Ponta da seta a 75% do caminho, girada pelo angulo em pixels de tela.
+      const p1 = mapa.latLngToContainerPoint(o), p2 = mapa.latLngToContainerPoint(dst);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      // Rotulo a 40% do caminho e AO LADO da linha (abaixo se ela e mais
+      // horizontal, a esquerda se e mais vertical), para nao cobrir as estacoes
+      // quando varias situacoes aparecem juntas.
+      const horizontal = Math.abs(p2.x - p1.x) > Math.abs(p2.y - p1.y);
+      const meio = [o[0] + (dst[0] - o[0]) * .4, o[1] + (dst[1] - o[1]) * .4];
+      L.marker(meio, { opacity: 0, interactive: false, icon: L.divIcon({ className: '', iconSize: [1, 1] }) })
+        .bindTooltip(`F5 · ${rotuloAllen(a)}`, { permanent: true, className: 'rotulo-situacao',
+          direction: horizontal ? 'bottom' : 'left', offset: horizontal ? [0, 8] : [-8, 0] })
+        .addTo(camadas.situacoes);
+      const ponta = [o[0] + (dst[0] - o[0]) * .75, o[1] + (dst[1] - o[1]) * .75];
+      L.marker(ponta, { interactive: false, icon: L.divIcon({
+        className: '', iconSize: [20, 20], iconAnchor: [10, 10],
+        html: `<div class="seta-pluma" style="transform:rotate(${ang}deg)">➤</div>` }) }).addTo(camadas.situacoes);
+    }
+    if (a.tipo === 'F6_LACUNA_MONITORAMENTO' && ids.length === 2) {
+      const [muda, ep] = ids.map(pos);
+      L.polyline([muda, ep], { color: COR_LACUNA, weight: 3, dashArray: '6 6' }).addTo(camadas.situacoes);
+      // Rotulo preso a estacao muda, do lado oposto ao nome dela, e nao ao meio
+      // da linha: as ligacoes da F6 costumam ser curtas e o meio cai nos nomes.
+      const ladoNome = LADO_ROTULO[ids[0]] || 'right';
+      const ladoF6 = ladoNome === 'left' ? 'bottom' : 'left';
+      L.marker(muda, { icon: L.divIcon({
+        className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<div class="anel-lacuna"></div>' }) })
+        .bindTooltip(`F6 · offline ${rotuloAllen(a)} episódio`,
+          { permanent: true, direction: ladoF6, offset: ladoF6 === 'left' ? [-20, 0] : [0, 18], className: 'rotulo-situacao' })
+        .addTo(camadas.situacoes);
+    }
+  }
+
+  for (const e of estacoes) {
+    if (!pos(e.idEstacao)) continue;
+    const muda = estacaoMuda(e, rede);
+    L.circleMarker(pos(e.idEstacao), {
+      radius: 10, weight: 2, color: '#1d252c', fillOpacity: .95,
+      fillColor: muda ? COR_MUDA : corDaFaixa(e.faixa), dashArray: muda ? '3 3' : null
+    })
+      .bindTooltip(`${esc(e.localizacao)}${muda ? ' · muda' : e.operacional ? ' · ' + num(e.iqar, 0) : ''}`,
+        { permanent: true, direction: LADO_ROTULO[e.idEstacao] || 'right',
+          offset: DESLOCAMENTO[LADO_ROTULO[e.idEstacao] || 'right'], className: 'rotulo-estacao' })
+      .bindPopup(popupEstacao(e, rede))
+      .addTo(camadas.estacoes);
+  }
+}
+
+// ---------------------------------------------------- SVG (sem internet)
+// Mesmo conteudo, sem mapa base: projecao linear das coordenadas numa caixa.
+
+function rotuloSvg(cx, cy, lado, texto) {
+  const [x, y, ancora] = {
+    right: [cx + 13, cy + 4, 'start'], left: [cx - 13, cy + 4, 'end'],
+    top: [cx, cy - 14, 'middle'], bottom: [cx, cy + 22, 'middle']
+  }[lado];
+  return `<text x="${x}" y="${y}" text-anchor="${ancora}">${texto}</text>`;
+}
+
+function desenharSvg(estacoes, porId, rede, ativas, vizinhanca) {
+  const L0 = LIMITES_GV, W = 640, H = 460, M = 40;
+  const x = lon => M + (lon - L0[0][1]) / (L0[1][1] - L0[0][1]) * (W - 2 * M);
+  const y = lat => H - M - (lat - L0[0][0]) / (L0[1][0] - L0[0][0]) * (H - 2 * M);
+  const p = id => porId[id] && [x(porId[id].longitude), y(porId[id].latitude)];
+  const partes = [`<defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+    <path d="M0,0 L10,5 L0,10 z" fill="${COR_PLUMA}"/></marker></defs>`];
+
+  vizinhanca.forEach(([a, b]) => p(a) && p(b) && partes.push(
+    `<line x1="${p(a)[0]}" y1="${p(a)[1]}" x2="${p(b)[0]}" y2="${p(b)[1]}" stroke="${COR_MUDA}" stroke-dasharray="4 4"/>`));
+
+  for (const a of ativas) {
+    const ids = a.estacoesRelacionadas.filter(p);
+    if (a.tipo === 'F7_EPISODIO_REGIONAL' && ids.length) {
+      const cx = ids.reduce((s, i) => s + p(i)[0], 0) / ids.length, cy = ids.reduce((s, i) => s + p(i)[1], 0) / ids.length;
+      const r = Math.max(...ids.map(i => Math.hypot(p(i)[0] - cx, p(i)[1] - cy))) + 30;
+      partes.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${COR_REGIONAL}" fill-opacity=".12" stroke="${COR_REGIONAL}" stroke-width="2"/>`,
+        `<text x="${cx}" y="${cy - r - 6}" text-anchor="middle" font-weight="600">F7 · episódio regional · ${ids.length} estações</text>`);
+    }
+    if (a.tipo === 'F5_PLUMA' && ids.length === 2) {
+      const [o, dst] = ids.map(p);
+      partes.push(`<line x1="${o[0]}" y1="${o[1]}" x2="${dst[0]}" y2="${dst[1]}" stroke="${COR_PLUMA}" stroke-width="4" marker-end="url(#ponta)"/>`,
+        `<text x="${(o[0] + dst[0]) / 2 + 8}" y="${(o[1] + dst[1]) / 2}" font-weight="600">F5 · ${rotuloAllen(a)}</text>`);
+    }
+    if (a.tipo === 'F6_LACUNA_MONITORAMENTO' && ids.length === 2) {
+      const [m, ep] = ids.map(p);
+      partes.push(`<line x1="${m[0]}" y1="${m[1]}" x2="${ep[0]}" y2="${ep[1]}" stroke="${COR_LACUNA}" stroke-width="3" stroke-dasharray="6 6"/>`,
+        `<circle cx="${m[0]}" cy="${m[1]}" r="16" fill="none" stroke="${COR_LACUNA}" stroke-width="3">
+           <animate attributeName="r" from="10" to="24" dur="1.4s" repeatCount="indefinite"/>
+           <animate attributeName="opacity" from="1" to="0" dur="1.4s" repeatCount="indefinite"/></circle>`,
+        `<text x="${m[0]}" y="${m[1] + 38}" text-anchor="middle" font-weight="600">F6 · offline ${rotuloAllen(a)} episódio</text>`);
+    }
+  }
+
+  for (const e of estacoes) {
+    if (!p(e.idEstacao)) continue;
+    const [cx, cy] = p(e.idEstacao);
+    const muda = estacaoMuda(e, rede);
+    partes.push(`<circle cx="${cx}" cy="${cy}" r="9" fill="${muda ? COR_MUDA : corDaFaixa(e.faixa)}" stroke="#1d252c" stroke-width="2"${muda ? ' stroke-dasharray="3 3"' : ''}>
+        <title>${esc(e.localizacao)}</title></circle>`,
+      rotuloSvg(cx, cy, LADO_ROTULO[e.idEstacao] || 'right',
+        `${esc(e.localizacao)}${muda ? ' · muda' : e.operacional ? ' · ' + num(e.iqar, 0) : ''}`));
+  }
+  document.getElementById('mapa').innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" role="img" aria-label="Esquema das estações">${partes.join('')}</svg>`;
+}
+
 function desenhar() {
   const d = ultimoEstado;
   const alertas = d.alertas || [];
@@ -374,6 +719,7 @@ function desenhar() {
   desenharStatus(d.estacoes || [], d.atualizadoEm);
   desenharIndicadores(d);
   desenharEstacoes(d.estacoes || []);
+  desenharMapa(d);
   desenharAbas(alertas);
   desenharRegistro(alertas);
   desenharRodape(d.contadores || {}, d.atualizadoEm);
@@ -398,7 +744,13 @@ async function atualizar() {
   }
 }
 
+document.getElementById('janela').addEventListener('change', ev => {
+  janelaMin = Number(ev.target.value);
+  if (ultimoEstado) desenharMapa(ultimoEstado);
+});
+
 desenharLegenda();
+iniciarMapa();
 atualizar();
 setInterval(atualizar, 5000);
 </script>

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -56,10 +57,7 @@ public class RegistroDeduplicacao {
             if (arquivo.getParent() != null) {
                 Files.createDirectories(arquivo.getParent());
             }
-            List<String> recentes = chaves.stream()
-                    .sorted()
-                    .skip(Math.max(0, chaves.size() - MAXIMO))
-                    .toList();
+            List<String> recentes = recentes(chaves, MAXIMO);
             Files.write(arquivo, recentes, StandardCharsets.UTF_8);
         } catch (IOException e) {
             System.err.println("dedup: falha ao salvar " + arquivo + ": " + e.getMessage());
@@ -68,5 +66,26 @@ public class RegistroDeduplicacao {
 
     public int tamanho() {
         return chaves.size();
+    }
+
+    /**
+     * As {@code maximo} chaves mais recentes, da mais antiga para a mais nova.
+     *
+     * <p>A chave e {@code idEstacao@dataHora}. Ordenar o texto inteiro ordenaria
+     * primeiro pela ESTACAO ("1@..." antes de "9@..."), e a poda descartaria as
+     * leituras da estacao 1 inteiras, inclusive a da hora corrente, em vez das mais
+     * antigas. Com o simulador (uma hora a cada poucos segundos) o limite enche em
+     * minutos e, num reinicio do produtor, a estacao 1 seria republicada. Por isso
+     * a ordem e pela data (o trecho depois do {@code @}, ISO-8601, que ordena como
+     * texto), com a chave inteira desempatando.
+     */
+    static List<String> recentes(Set<String> chaves, int maximo) {
+        Comparator<String> porData = Comparator
+                .comparing((String c) -> c.substring(c.indexOf('@') + 1))
+                .thenComparing(Comparator.naturalOrder());
+        return chaves.stream()
+                .sorted(porData)
+                .skip(Math.max(0, chaves.size() - maximo))
+                .toList();
     }
 }

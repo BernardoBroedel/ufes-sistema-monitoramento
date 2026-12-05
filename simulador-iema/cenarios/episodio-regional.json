@@ -1,0 +1,15 @@
+{
+  "nome": "episodio-regional",
+  "descricao": "F7: cinco estações de Serra e Vitória pioram juntas por 3 h sob calmaria; a Enseada do Suá chega a Ruim",
+  "duracao_horas": 4,
+  "clima": [
+    {"de": 0, "ate": 4, "vento": 3.5, "direcao": 270, "chuva": 0}
+  ],
+  "estacoes": {
+    "1": [{"de": 0, "ate": 3, "iqar": [48, 52]}],
+    "2": [{"de": 0, "ate": 3, "iqar": [45, 49]}],
+    "3": [{"de": 0, "ate": 3, "iqar": [58, 64]}],
+    "4": [{"de": 0, "ate": 3, "iqar": [66, 86]}],
+    "5": [{"de": 0, "ate": 3, "iqar": [50, 55]}]
+  }
+}

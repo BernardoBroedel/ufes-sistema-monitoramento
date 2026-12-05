@@ -1,0 +1,25 @@
+{
+  "nome": "pluma",
+  "descricao": "F5: episódio começa em Jardim Camburi, chega à Enseada do Suá 2 h depois e a Vitória-Centro 4 h depois, com brisa de NE empurrando para SW",
+  "duracao_horas": 11,
+  "clima": [
+    {"de": 0, "ate": 11, "vento": 12.0, "direcao": 55, "chuva": 0}
+  ],
+  "estacoes": {
+    "3": [
+      {"de": 0, "ate": 1, "iqar": 48},
+      {"de": 1, "ate": 5, "iqar": [58, 66]},
+      {"de": 5, "ate": 6, "iqar": 50}
+    ],
+    "4": [
+      {"de": 2, "ate": 3, "iqar": 46},
+      {"de": 3, "ate": 7, "iqar": [54, 60]},
+      {"de": 7, "ate": 8, "iqar": 47}
+    ],
+    "5": [
+      {"de": 4, "ate": 5, "iqar": 44},
+      {"de": 5, "ate": 8, "iqar": [49, 53]},
+      {"de": 8, "ate": 9, "iqar": 43}
+    ]
+  }
+}

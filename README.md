@@ -174,9 +174,17 @@ java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.DetectorSubida
 java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.DetectorFaixa
 java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.DetectorSensor
 
-# F4: o evento derivado, e o consumidor que o transforma em alerta
-java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.CorrelacionadorEstagnacao
+# F4: o evento derivado (topologia Kafka Streams) e o consumidor que o transforma em alerta.
+# A F4 tambem publica clima.por-hora, usado por F5 e F7.
+java -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.estagnacao.EstagnacaoStreams
 java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.AlertaEstagnacao
+
+# Trabalho 2: F5 a F7 (Kafka Streams). IntervalosStreams monta os intervalos
+# (episodios e periodos offline) que F5 e F6 comparam com a algebra de Allen.
+java -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.intervalos.IntervalosStreams
+java -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.pluma.PlumaStreams
+java -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.lacuna.LacunaStreams
+java -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.regional.RegionalStreams
 
 # Notificador: grava o CSV e serve o painel web
 java -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.Notificador
@@ -190,6 +198,20 @@ Com o notificador de pé:
 | Estado em JSON | http://localhost:8080/api/estado |
 | Planilha de alertas | `saida/alertas.csv` |
 
+O painel tem um **mapa da rede** (Leaflet + OpenStreetMap, sem chave de API):
+- estações coloridas pela faixa do IQAr, em cinza quando estão mudas;
+- a seta da pluma (F5) com a relação de Allen;
+- o anel pulsando na estação muda (F6), com a ligação para o episódio da vizinha;
+- a área do episódio regional (F7).
+
+Uma lista ao lado mostra as situações emitidas na janela escolhida (10 min a 24 h).
+Sem internet, o mapa base não carrega e o painel desenha um esquema SVG das
+estações com as mesmas situações.
+
+Estação "muda" e atraso são medidos contra o **tempo da rede** (a medição mais
+recente entre todas as estações), como na F3, e não contra o relógio. Por isso o
+painel também funciona com o replay e com o simulador, cujos dados são de dias atrás.
+
 No Windows, acrescente `-Dstdout.encoding=UTF-8` para os acentos saírem corretos no
 console. Os dados gravados no Kafka já são UTF-8 — o problema é só a página de código
 do terminal.
@@ -201,6 +223,13 @@ o tópico inteiro, use um consumer group novo:
 
 ```bash
 java -Dgrupo.novo=1 -cp target/monitoramento-ar.jar br.ufes.soe.ar.consumidor.DetectorSubida
+```
+
+Nas topologias Kafka Streams o equivalente é `-Dapp.novo=1`, que cria um
+`application.id` novo (consumer group, tópicos internos e estado local do zero):
+
+```bash
+java -Dapp.novo=1 -cp target/monitoramento-ar.jar br.ufes.soe.ar.streams.estagnacao.EstagnacaoStreams
 ```
 
 ### Replay para a apresentação
@@ -216,6 +245,24 @@ java -cp target/monitoramento-ar.jar br.ufes.soe.ar.produtor.ProdutorReplay 3,4 
 # todas as estações, 1 hora = 1 segundo
 java -cp target/monitoramento-ar.jar br.ufes.soe.ar.produtor.ProdutorReplay todas 1000
 ```
+
+### Simulador da API do IEMA (dados gerados, tempo acelerado)
+
+O replay se limita às ~48 h reais e aos episódios que de fato aconteceram. Para ter
+volume contínuo e situações sob demanda, o `simulador-iema/` (Python, FastAPI) responde
+no mesmo formato do IEMA e da Open-Meteo com um relógio virtual: **1 hora simulada = 5 s**.
+Os produtores só trocam a URL:
+
+```bash
+cd simulador-iema && .venv/Scripts/python main.py        # ou: docker compose --profile sim up -d
+
+SIM="-Diema.base.url=http://localhost:8000/api/mapa -Dclima.base.url=http://localhost:8000/v1/forecast"
+java $SIM -Diema.intervalo.segundos=1 -Diema.dedup.arquivo=saida/.dedup-sim -cp target/monitoramento-ar.jar br.ufes.soe.ar.produtor.ProdutorIema
+java $SIM -Dclima.intervalo.segundos=1 -cp target/monitoramento-ar.jar br.ufes.soe.ar.produtor.ProdutorClima
+```
+
+Cenários (F1 a F4) disparam sozinhos nos primeiros minutos ou por `POST /sim/cenario/{nome}`
+(Swagger em http://localhost:8000/docs). Detalhes em [`simulador-iema/README.md`](simulador-iema/README.md).
 
 > **Recomendado:** rode o replay num tópico limpo. Misturar leituras ao vivo (de hoje)
 > com histórico (de dois dias atrás) no mesmo tópico cria uma linha do tempo que anda
@@ -238,7 +285,36 @@ seguem essa estrutura.
 | **F1** | Piora acelerada | primitivo | `DetectorSubida` |
 | **F2** | Ultrapassagem de faixa | primitivo | `DetectorFaixa` |
 | **F3** | Estação fora de operação | primitivo | `DetectorSensor` |
-| **F4** | Episódio de estagnação | **derivado** | `CorrelacionadorEstagnacao` + `AlertaEstagnacao` |
+| **F4** | Episódio de estagnação | **derivado** | `EstagnacaoStreams` (Kafka Streams) + `AlertaEstagnacao` |
+| **F5** | Propagação de pluma entre vizinhas | composto, **Allen** | `IntervalosStreams` + `PlumaStreams` |
+| **F6** | Lacuna crítica de monitoramento | composto, **Allen** | `IntervalosStreams` + `LacunaStreams` |
+| **F7** | Episódio regional simultâneo | composto, janela | `RegionalStreams` |
+
+### Trabalho 2: F5 a F7 em Kafka Streams
+
+As três situações novas trabalham sobre **intervalos**, e não sobre leituras soltas.
+O `IntervalosStreams` transforma as leituras em intervalos `[início, fim)` em
+`ar.intervalos`:
+- **EPISÓDIO:** horas seguidas com IQAr acima de 40, montadas com session window.
+- **OFFLINE:** o buraco entre duas leituras válidas, maior que 2 h (9 h para a
+  Cidade Continental).
+
+A álgebra de Allen (`allen/`, 13 relações) compara esses intervalos.
+
+- **F5, pluma.** O episódio de A *precede* o da vizinha B (BEFORE com folga de até
+  3 h, MEETS ou OVERLAPS) e o vento sopra de A para B (±45°). Pioras simultâneas
+  (EQUALS, STARTS) não contam: são caso de F7. A vizinhança vem de uma
+  GlobalKTable (`ar.vizinhanca`). Os pares saem de um self-join stream-stream.
+- **F6, lacuna.** O período offline de uma estação *cruza* o episódio da vizinha.
+  A relação define a severidade: CONTAINS, EQUALS, STARTED_BY e FINISHED_BY dão
+  ALTA (o episódio inteiro ficou sem cobertura); as demais que se cruzam dão MÉDIA.
+  Há dois gatilhos, juntados com `merge`:
+  - **ao vivo:** uma KTable com a última leitura de cada estação (`reduce`);
+  - **retroativo:** quando a estação volta.
+- **F7, regional.** Janela tumbling de 1 h (grace de 1 h). Dispara com pelo menos 3
+  estações em Moderada ou pior **e** pelo menos metade das que estão operando. O
+  alerta traz o clima da hora. Uma KTable com adder e subtractor (padrão do
+  `UserLocations` do Lab2) mantém em `ar.regiao-agora` quem está ruim agora.
 
 ### F1 — Piora acelerada da qualidade do ar
 
@@ -357,47 +433,57 @@ sequenceDiagram
 
 ### Evento derivado (F4)
 
-Aqui entram as duas fontes e a janela de seis horas. O correlacionador aparece com
-duas setas de entrada e uma de saída — é o que caracteriza o consumidor que também
-produz.
+Aqui entram as duas fontes e a sequência de seis horas. No Trabalho 2 a inferência
+passou para uma topologia Kafka Streams (`EstagnacaoStreams`), no lugar do
+correlacionador com consumer, duas threads e mapas em memória da etapa 1:
+
+```
+clima.condicoes ─filter─► selectKey(hora) ─► to(clima.por-hora)
+                                                    │
+                                   table(clima.por-hora)          KTable, store f4-clima-por-hora
+                                                    │
+ar.medicoes ─filter(operacional)─► map(chave = hora) ─► leftJoin ─► selectKey(idEstacao)
+      ─► groupByKey ─► aggregate(SequenciaEstagnacao)              store f4-sequencia
+      ─► toStream ─► filter(confirmou) ─► mapValues(evento) ─► peek ─► to(ar.eventos-derivados)
+```
+
+- **Join no padrão do Lab2 (`UserLocationTemp`).** O clima é uma KTable com chave =
+  hora cheia. A medição troca de chave para a sua hora com `map`, e o Streams cria o
+  tópico de repartition que deixa medição e clima da mesma hora co-particionados.
+  É `leftJoin`: uma hora sem clima não some do stream (o que quebraria a sequência).
+- **`aggregate` por estação.** `SequenciaEstagnacao` é uma pequena máquina de estados
+  guardada no state store: horas consecutivas acima de 40, um evento por episódio,
+  descarte de leituras repetidas e reinício quando o replay volta no tempo.
+- **Sincronização pelo tempo do evento.** O Streams processa medição e clima na ordem
+  do tempo do evento. O correlacionador antigo precisava esperar 20 s pelo clima no
+  início do replay; a topologia não precisa.
+- O evento derivado e o `AlertaEstagnacao` não mudaram: o contrato é o tópico.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant PI as ProdutorIema
-    participant PC as ProdutorClima
     participant TM as ar.medicoes
     participant TC as clima.condicoes
-    participant C as CorrelacionadorEstagnacao
+    participant S as EstagnacaoStreams
     participant TD as ar.eventos-derivados
     participant A as AlertaEstagnacao
     participant TA as ar.alertas
 
-    PI->>TM: Medicao (a cada 5 min)
-    PC->>TC: CondicaoClima (a cada 15 min)
+    TC->>S: CondicaoClima
+    S->>S: selectKey(hora) → clima.por-hora → KTable
+    TM->>S: Medicao
+    S->>S: map(chave = hora) + leftJoin com o clima da hora
+    S->>S: aggregate: sequência da estação (state store)
 
-    par thread de clima
-        C->>TC: poll
-        TC-->>C: CondicaoClima
-        C->>C: indexa por hora (mapa navegável)
-    and thread principal
-        C->>TM: poll
-        TM-->>C: Medicao
-        C->>C: StateStore janela de 6h da estação
-    end
-
-    alt IQAr abaixo de 40
-        C->>C: encerra episódio da estação
-    else IQAr acima de 40 e ainda não anunciado
-        C->>C: as 6 horas estão todas acima do limite?
-        C->>C: busca o clima vigente em cada hora
-        C->>C: vento médio < 8 km/h? chuva acumulada = 0?
+    alt IQAr no limite ou abaixo
+        S->>S: encerra o episódio da estação
+    else 6 horas consecutivas acima, ainda não anunciado
+        S->>S: vento médio < 8 km/h? chuva acumulada = 0?
         alt todas as condições satisfeitas
-            Note over C: conhecimento inferido — nenhuma<br/>leitura isolada revela isto
-            C->>TD: publish EPISODIO_ESTAGNACAO
-            C->>C: marca a estação como em episódio
+            Note over S: conhecimento inferido — nenhuma<br/>leitura isolada revela isto
+            S->>TD: publish EPISODIO_ESTAGNACAO
         else alguma condição falha
-            C--)C: não é estagnação
+            S--)S: não é estagnação
         end
     end
 
@@ -418,6 +504,16 @@ sequenceDiagram
 | `clima.condicoes` | fixa | 1 | 3 |
 | `ar.eventos-derivados` | `idEstacao` | 3 | 3 |
 | `ar.alertas` | tipo do alerta | 3 | 3 |
+| `clima.por-hora` | hora cheia | 1 (compactado) | 3 |
+| `ar.intervalos` | `idEstacao` | 3 | 3 |
+| `ar.vizinhanca` | `idEstacao` | 1 (compactado) | 3 |
+| `ar.regiao-agora` | fixa | 1 (compactado) | 3 |
+
+Os tópicos internos das topologias (repartition e changelog dos state stores) são
+criados pelo próprio Kafka Streams, com o `application.id` como prefixo. Na F4:
+`f4-estagnacao-f4-medicao-por-hora-repartition`,
+`f4-estagnacao-f4-medicao-por-estacao-repartition` e os changelogs de
+`f4-clima-por-hora` e `f4-sequencia`.
 
 Chavear por `idEstacao` aplica a partição semântica da Aula 4: toda leitura de uma
 estação cai na mesma partição e, portanto, chega em ordem — do que dependem as regras
@@ -427,11 +523,21 @@ de janela temporal de F1 e F4.
 
 ```
 src/main/java/br/ufes/soe/ar/
+├── allen/         álgebra de intervalos de Allen: Intervalo, RelacaoAllen (13), Allen
 ├── modelo/        Medicao, CondicaoClima, Alerta, EventoEstagnacao, Faixa
 ├── serde/         JsonSerializer / JsonDeserializer (padrão do Lab2, genérico)
 ├── infra/         clientes HTTP das APIs, config, tópicos, estações
 ├── produtor/      ProdutorIema, ProdutorClima, ProdutorReplay
-└── consumidor/    os detectores, o StateStore e as fábricas Kafka
+├── consumidor/    os detectores, o StateStore e as fábricas Kafka
+└── streams/       Kafka Streams (Trabalho 2): configuração comum, extrator do tempo
+    ├── estagnacao/    F4: topologia, sequência por estação e regra
+    ├── intervalos/    episódios (session window) e períodos offline -> ar.intervalos
+    ├── vizinhanca/    pareamento de intervalos de estações vizinhas (GlobalKTable)
+    ├── pluma/         F5
+    ├── lacuna/        F6
+    └── regional/      F7
+
+simulador-iema/    simulador da API do IEMA e da Open-Meteo (Python, FastAPI)
 ```
 
 ## Estado atual
@@ -445,7 +551,9 @@ src/main/java/br/ufes/soe/ar/
 | F1 `DetectorSubida` | pronto e verificado |
 | F2 `DetectorFaixa` | pronto — ver ressalva abaixo |
 | F3 `DetectorSensor` | pronto e verificado |
-| F4 `CorrelacionadorEstagnacao` | pronto e verificado |
+| F4 `EstagnacaoStreams` (Kafka Streams) | pronto e testado no `TopologyTestDriver`; ainda não executado no cluster |
+| `IntervalosStreams`, F5 `PlumaStreams`, F6 `LacunaStreams`, F7 `RegionalStreams` | prontos e testados no `TopologyTestDriver` (também com dados do simulador); ainda não executados no cluster |
+| `simulador-iema/` | pronto e testado (pytest) |
 | `AlertaEstagnacao` (derivado -> alerta) | pronto e verificado |
 | `Notificador` (CSV + painel HTTP) | pronto e verificado |
 
@@ -475,10 +583,11 @@ Moderada para Boa.
 
 ```
 ar.medicoes ──┐
-              ├─> CorrelacionadorEstagnacao ─> ar.eventos-derivados ─> AlertaEstagnacao ─> ar.alertas
-clima.condicoes ┘        (consumidor + PRODUTOR)
+              ├─> EstagnacaoStreams ─> ar.eventos-derivados ─> AlertaEstagnacao ─> ar.alertas
+clima.condicoes ┘   (Kafka Streams)
 ```
 
-Verificado de ponta a ponta em 21/09/2026: o episódio da Enseada do Suá gerou o evento
+Na etapa 1, com o correlacionador, a cadeia foi verificada de ponta a ponta em
+21/09/2026: o episódio da Enseada do Suá gerou o evento
 `EPISODIO_ESTAGNACAO` (6h acima do limite, IQAr de 49,9 a 53,6, vento médio 6,4 km/h,
 chuva zero), que virou alerta de severidade ALTA.

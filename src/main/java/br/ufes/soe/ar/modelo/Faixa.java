@@ -57,6 +57,27 @@ public enum Faixa {
         };
     }
 
+    /**
+     * Faixa de um valor de IQAr, pelos limites da escala oficial (Boa ate 40,
+     * Moderada ate 80, Ruim ate 120, Muito Ruim ate 200). Usada nos eventos
+     * derivados do Trabalho 2, que trazem o IQAr de pico, e nao o texto da API.
+     */
+    public static Faixa doIqar(double iqar) {
+        if (iqar <= 40) {
+            return BOA;
+        }
+        if (iqar <= 80) {
+            return MODERADA;
+        }
+        if (iqar <= 120) {
+            return RUIM;
+        }
+        if (iqar <= 200) {
+            return MUITO_RUIM;
+        }
+        return PESSIMA;
+    }
+
     /** true se esta faixa representa qualidade pior que a outra. */
     public boolean piorQue(Faixa outra) {
         return outra != null && this.ordem > outra.ordem;

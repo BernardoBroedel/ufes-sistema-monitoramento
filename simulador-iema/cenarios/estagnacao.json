@@ -1,0 +1,18 @@
+{
+  "nome": "estagnacao",
+  "descricao": "F4 (e F1/F2): calmaria sem chuva e IQAr acima de 40 por 10 horas seguidas na Enseada do Suá, inspirado no episódio real de 20/09/2026",
+  "duracao_horas": 12,
+  "clima": [
+    {"de": 0, "ate": 12, "vento": [6.0, 4.0], "direcao": 200, "chuva": 0}
+  ],
+  "estacoes": {
+    "4": [
+      {"de": 0, "ate": 2, "iqar": [36, 46]},
+      {"de": 2, "ate": 10, "iqar": [48, 55]},
+      {"de": 10, "ate": 12, "iqar": [44, 32]}
+    ],
+    "5": [
+      {"de": 2, "ate": 10, "delta": 5}
+    ]
+  }
+}

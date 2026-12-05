@@ -1,0 +1,8 @@
+{
+  "nome": "estacao-offline",
+  "descricao": "F3: Vila Capixaba fica 4 horas sem dados (formato de estação fora do ar da API)",
+  "duracao_horas": 4,
+  "offline": {
+    "8": [{"de": 0, "ate": 4}]
+  }
+}

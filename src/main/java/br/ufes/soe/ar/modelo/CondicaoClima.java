@@ -31,7 +31,12 @@ public record CondicaoClima(
 
     @JsonIgnore
     public String direcaoCardeal() {
-        int i = (int) (((ventoDirecao + 11.25) % 360) / 22.5);
+        return cardeal(ventoDirecao);
+    }
+
+    /** Ponto da rosa dos ventos para uma direcao em graus (0 = N, 90 = E). */
+    public static String cardeal(int graus) {
+        int i = (int) (((graus + 11.25) % 360) / 22.5);
         return ROSA[Math.floorMod(i, ROSA.length)];
     }
 

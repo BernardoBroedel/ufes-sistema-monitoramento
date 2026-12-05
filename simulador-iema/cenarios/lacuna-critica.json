@@ -1,0 +1,18 @@
+{
+  "nome": "lacuna-critica",
+  "descricao": "F6 (e F3): Jardim Camburi fica 14 h fora do ar enquanto a vizinha Enseada do Suá tem um episódio de 6 h",
+  "duracao_horas": 14,
+  "clima": [
+    {"de": 0, "ate": 14, "vento": 11.0, "direcao": 90, "chuva": 0}
+  ],
+  "offline": {
+    "3": [{"de": 0, "ate": 14}]
+  },
+  "estacoes": {
+    "4": [
+      {"de": 2, "ate": 3, "iqar": 47},
+      {"de": 3, "ate": 7, "iqar": [62, 74]},
+      {"de": 7, "ate": 8, "iqar": 50}
+    ]
+  }
+}
